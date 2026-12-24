@@ -1,0 +1,89 @@
+{
+  "entities": {
+    "Bookmark": {
+      "title": "Bookmark",
+      "description": "User-saved bookmark for a Constitutional Article, statute section, landmark judgment, hypothetical, or study note.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "itemId": { "type": "string", "description": "Stable identifier of the bookmarked legal item." },
+        "itemType": {
+          "type": "string",
+          "enum": ["ARTICLE", "STATUTE_SECTION", "JUDGMENT", "HYPOTHETICAL", "NOTE"],
+          "description": "Category of the bookmarked legal resource."
+        },
+        "title": { "type": "string", "description": "Display title." },
+        "subtitle": { "type": "string", "description": "Short summary or subtitle." },
+        "citation": { "type": "string", "description": "Formatted legal citation." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "itemId", "itemType", "title", "subtitle", "citation", "createdAt", "updatedAt"]
+    },
+    "ReadingHistoryEntry": {
+      "title": "ReadingHistoryEntry",
+      "description": "Tracks a user's recently viewed legal articles, sections, cases, and hypotheticals.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "itemId": { "type": "string", "description": "Stable identifier of the viewed item." },
+        "itemType": {
+          "type": "string",
+          "enum": ["ARTICLE", "STATUTE_SECTION", "JUDGMENT", "HYPOTHETICAL", "NOTE"]
+        },
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "citation": { "type": "string" },
+        "viewCount": { "type": "integer", "description": "Number of times opened." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "First view server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Latest view server timestamp." }
+      },
+      "required": ["userId", "itemId", "itemType", "title", "subtitle", "citation", "viewCount", "createdAt", "updatedAt"]
+    },
+    "QuizAttempt": {
+      "title": "QuizAttempt",
+      "description": "Recorded score for a Law Student Zone MCQ quiz or mock examination.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "quizId": { "type": "string" },
+        "quizTitle": { "type": "string" },
+        "score": { "type": "integer" },
+        "totalQuestions": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Completion server timestamp." }
+      },
+      "required": ["userId", "quizId", "quizTitle", "score", "totalQuestions", "createdAt"]
+    },
+    "TutorNote": {
+      "title": "TutorNote",
+      "description": "Saved educational Q&A explanation from the AI Legal Tutor.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "question": { "type": "string" },
+        "answer": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last edit server timestamp." }
+      },
+      "required": ["userId", "question", "answer", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/Bookmark" },
+      "description": "Per-user bookmarked Indian legal provisions, judgments, and study items."
+    },
+    "/users/{userId}/history/{historyId}": {
+      "schema": { "$ref": "#/entities/ReadingHistoryEntry" },
+      "description": "Per-user personal legal reading history."
+    },
+    "/users/{userId}/quiz_attempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/QuizAttempt" },
+      "description": "Per-user Law Student Zone quiz and mock exam attempts."
+    },
+    "/users/{userId}/tutor_notes/{noteId}": {
+      "schema": { "$ref": "#/entities/TutorNote" },
+      "description": "Per-user saved AI Legal Tutor explanations."
+    }
+  }
+}

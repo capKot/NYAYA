@@ -1,0 +1,139 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidItemType(val) {
+      return val is string && val in ['ARTICLE', 'STATUTE_SECTION', 'JUDGMENT', 'HYPOTHETICAL', 'NOTE'];
+    }
+
+    function isValidBookmark(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.itemId is string && data.itemId.size() >= 1 && data.itemId.size() <= 120 &&
+        isValidItemType(data.itemType) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.subtitle is string && data.subtitle.size() <= 300 &&
+        data.citation is string && data.citation.size() <= 120 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidHistoryEntry(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.itemId is string && data.itemId.size() >= 1 && data.itemId.size() <= 120 &&
+        isValidItemType(data.itemType) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.subtitle is string && data.subtitle.size() <= 300 &&
+        data.citation is string && data.citation.size() <= 120 &&
+        data.viewCount is int && data.viewCount >= 1 && data.viewCount <= 100000 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidQuizAttempt(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.quizId is string && data.quizId.size() >= 1 && data.quizId.size() <= 120 &&
+        data.quizTitle is string && data.quizTitle.size() >= 1 && data.quizTitle.size() <= 200 &&
+        data.score is int && data.score >= 0 && data.score <= 500 &&
+        data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 500 &&
+        data.score <= data.totalQuestions &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidTutorNote(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.question is string && data.question.size() >= 1 && data.question.size() <= 500 &&
+        data.answer is string && data.answer.size() >= 1 && data.answer.size() <= 12000 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/bookmarks/{bookmarkId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(bookmarkId);
+      allow create: if isOwner(userId) &&
+        isValidId(bookmarkId) &&
+        incoming().keys().hasAll(['userId', 'itemId', 'itemType', 'title', 'subtitle', 'citation', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'itemId', 'itemType', 'title', 'subtitle', 'citation', 'createdAt', 'updatedAt']) &&
+        isValidBookmark(incoming(), userId);
+      allow update: if isOwner(userId) &&
+        isValidId(bookmarkId) &&
+        isValidBookmark(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().itemId == existing().itemId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subtitle', 'citation', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(bookmarkId);
+    }
+
+    match /users/{userId}/history/{historyId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(historyId);
+      allow create: if isOwner(userId) &&
+        isValidId(historyId) &&
+        incoming().keys().hasAll(['userId', 'itemId', 'itemType', 'title', 'subtitle', 'citation', 'viewCount', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'itemId', 'itemType', 'title', 'subtitle', 'citation', 'viewCount', 'createdAt', 'updatedAt']) &&
+        isValidHistoryEntry(incoming(), userId);
+      allow update: if isOwner(userId) &&
+        isValidId(historyId) &&
+        isValidHistoryEntry(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().itemId == existing().itemId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subtitle', 'citation', 'viewCount', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(historyId);
+    }
+
+    match /users/{userId}/quiz_attempts/{attemptId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(attemptId);
+      allow create: if isOwner(userId) &&
+        isValidId(attemptId) &&
+        incoming().keys().hasAll(['userId', 'quizId', 'quizTitle', 'score', 'totalQuestions', 'createdAt']) &&
+        incoming().keys().hasOnly(['userId', 'quizId', 'quizTitle', 'score', 'totalQuestions', 'createdAt']) &&
+        isValidQuizAttempt(incoming(), userId);
+      allow update: if false;
+      allow delete: if isOwner(userId) && isValidId(attemptId);
+    }
+
+    match /users/{userId}/tutor_notes/{noteId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(noteId);
+      allow create: if isOwner(userId) &&
+        isValidId(noteId) &&
+        incoming().keys().hasAll(['userId', 'question', 'answer', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'question', 'answer', 'createdAt', 'updatedAt']) &&
+        isValidTutorNote(incoming(), userId);
+      allow update: if isOwner(userId) &&
+        isValidId(noteId) &&
+        isValidTutorNote(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['question', 'answer', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(noteId);
+    }
+  }
+}

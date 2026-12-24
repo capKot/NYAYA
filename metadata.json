@@ -1,0 +1,6 @@
+{
+  "name": "NYAYA",
+  "description": "Indian legal education and research app exploring the Constitution of India, BNS/BNSS/BSA and civil codes, landmark Supreme Court judgments, an AI Legal Tutor, hypothetical scenarios, law student study tools, and legal developments.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
